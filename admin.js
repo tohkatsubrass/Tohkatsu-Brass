@@ -240,14 +240,47 @@ function fillPostForm(post) {
 
 function renderPosts() {
   const targets = [$("#news .news"), $("#all-news .news")].filter(Boolean);
+  const main = $("main");
+
+  $$('section[id^="tb-post-"]', main).forEach(page => page.remove());
+
   targets.forEach(container => {
     container.replaceChildren();
     state.posts.forEach(post => {
-      const article = el("article", { tabindex: "0", role: "link", "data-tb-post": post.id });
+      const article = el("article", {
+        tabindex: "0",
+        role: "link",
+        "data-tb-post": post.id,
+        "aria-label": `${post.title || "記事"}を読む`
+      });
       article.append(el("time", { text: `${post.date || ""}　${post.category || ""}` }));
       article.append(el("h3", { text: post.title || "" }));
       container.append(article);
     });
+  });
+
+  // Firestore のお知らせを、演奏会情報と同じ通常の記事ページとして生成する。
+  state.posts.forEach(post => {
+    const page = el("section", {
+      class: "detail-page page-view",
+      id: `tb-post-${post.id}`,
+      hidden: ""
+    });
+    page.append(el("div", { class: "eyebrow", text: "INFORMATION" }));
+    page.append(el("time", { text: `${post.date || ""}　${post.category || ""}` }));
+    page.append(el("h1", { text: post.title || "" }));
+
+    const body = el("div", { class: "detail-body" });
+    body.style.whiteSpace = "pre-wrap";
+    body.textContent = post.body || "";
+    page.append(body);
+
+    page.append(el("a", {
+      class: "back-link",
+      href: "#all-news",
+      text: "← お知らせ一覧に戻る"
+    }));
+    main.append(page);
   });
 }
 let carouselSlides = [];
@@ -308,29 +341,27 @@ function renderCarousel() {
   }
 }
 
-// Firestore の記事を、既存のハッシュ遷移より先に捕捉して詳細モーダルで表示。
-const articleOverlay = makeOverlay("tb-article-overlay", `
-  <button class="tb-close" aria-label="閉じる">×</button>
-  <div class="eyebrow">INFORMATION</div><time id="tb-article-date"></time>
-  <h2 id="tb-article-title"></h2><div id="tb-article-body" style="border-top:1px solid #d8ddd9;padding-top:18px;line-height:2.1;white-space:pre-wrap"></div>
-`);
+// Firestore のお知らせはモーダルではなく、記事ページへ遷移して表示する。
 document.addEventListener("click", e => {
   const article = e.target.closest("[data-tb-post]");
   if (!article) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  const post = state.posts.find(p => p.id === article.dataset.tbPost);
-  if (!post) return;
-  $("#tb-article-date").textContent = `${post.date || ""}　${post.category || ""}`;
-  $("#tb-article-title").textContent = post.title || "";
-  $("#tb-article-body").textContent = post.body || "";
-  articleOverlay.classList.add("is-open");
-}, true);
+
+  const postId = article.dataset.tbPost;
+  if (!state.posts.some(post => post.id === postId)) return;
+
+  e.preventDefault();
+  location.hash = `tb-post-${postId}`;
+});
+
 document.addEventListener("keydown", e => {
   const article = e.target.closest?.("[data-tb-post]");
-  if (article && (e.key === "Enter" || e.key === " ")) {
-    e.preventDefault();
-    article.click();
+  if (!article || (e.key !== "Enter" && e.key !== " ")) return;
+
+  e.preventDefault();
+  const postId = article.dataset.tbPost;
+  if (state.posts.some(post => post.id === postId)) {
+    location.hash = `tb-post-${postId}`;
   }
-}, true);
+});
 
 refreshAll();
