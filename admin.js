@@ -6,19 +6,15 @@ import {
   getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
   doc, query, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import {
-  getStorage, ref, uploadBytes, getDownloadURL, deleteObject
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
 import { firebaseConfig, ADMIN_UID } from "./firebase-config.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const storage = getStorage(app);
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-const state = { user: null, posts: [], carousel: [], carouselManaged: false, gallery: [], slide: 0, timer: null };
+const state = { user: null, posts: [], slide: 0, timer: null };
 
 const css = `
 #tb-admin-login-trigger{font:inherit;font-size:9px;letter-spacing:.06em;color:rgba(255,255,255,.55);background:none;border:0;border-bottom:1px solid rgba(255,255,255,.35);padding:3px 0;cursor:pointer}
@@ -45,10 +41,6 @@ const css = `
 .tb-item-main small{color:#788287;font-size:10px}
 .tb-status{font-size:12px;color:#788287;min-height:1.5em;margin:8px 0}
 .tb-close{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:#1b3039}
-.tb-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:20px}
-.tb-gallery figure{margin:0}
-.tb-gallery img{width:100%;height:145px;object-fit:cover;display:block}
-.tb-gallery figcaption{font-size:11px;padding-top:5px;color:#788287}
 @media(max-width:600px){.tb-item{align-items:flex-start}.tb-item img{width:64px;height:58px}.tb-item .tb-row{flex-direction:column;align-items:stretch}}
 `;
 const style = document.createElement("style");
@@ -104,8 +96,6 @@ const panelOverlay = makeOverlay("tb-admin-overlay", `
   <div class="tb-row" style="justify-content:space-between"><h2>管理画面</h2><button class="tb-btn secondary" id="tb-logout">ログアウト</button></div>
   <div class="tb-tabs">
     <button class="tb-btn" data-tab="posts">お知らせ</button>
-    <button class="tb-btn secondary" data-tab="carousel">カルーセル</button>
-    <button class="tb-btn secondary" data-tab="gallery">ギャラリー</button>
   </div>
   <div id="tb-admin-content"></div>
   <p class="tb-status" id="tb-status" aria-live="polite"></p>
@@ -160,36 +150,23 @@ async function loadCollection(name) {
 }
 async function refreshAll() {
   try {
-    const [posts, carouselRows, gallery] = await Promise.all([
-      loadCollection("posts"), loadCollection("carousel"), loadCollection("gallery")
-    ]);
-    state.posts = posts;
-    state.carouselManaged = carouselRows.some(item => item.managed === true);
-    state.carousel = carouselRows.filter(item => item.url);
-    state.gallery = gallery;
+    state.posts = await loadCollection("posts");
     renderPosts();
     renderCarousel();
-    renderGallery();
-    setStatus("データを読み込みました。");
+    setStatus("お知らせを読み込みました。");
   } catch (error) {
-    // Firebase未設定・一時的な通信失敗でも、HTMLに含まれる初期カルーセル写真は動作させる。
     renderCarousel();
     setStatus(`読み込みに失敗しました: ${error.message}`, true);
   }
 }
 
-function showTab(tab) {
-  $$(".tb-tabs [data-tab]").forEach(b => {
-    b.classList.toggle("secondary", b.dataset.tab !== tab);
-  });
+function showTab() {
+  $$(".tb-tabs [data-tab]").forEach(b => b.classList.remove("secondary"));
   const root = $("#tb-admin-content");
   root.replaceChildren();
-  if (tab === "posts") renderPostManager(root);
-  if (tab === "carousel") renderImageManager(root, "carousel", state.carousel);
-  if (tab === "gallery") renderImageManager(root, "gallery", state.gallery);
+  renderPostManager(root);
   setStatus("");
 }
-$$(".tb-tabs [data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
 function renderPostManager(root) {
   root.innerHTML = `
@@ -260,63 +237,6 @@ function fillPostForm(post) {
   $("#tb-post-form", root).scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function renderImageManager(root, type, items) {
-  root.innerHTML = `
-    <h3>${type === "carousel" ? "カルーセル写真" : "ギャラリー写真"}</h3>
-    <form id="tb-image-form">
-      <label class="tb-field">写真ファイル（JPEG・PNG・WebP、10MB未満）<input id="tb-image-file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
-      <label class="tb-field">説明・代替テキスト<input id="tb-image-caption" maxlength="120" placeholder="写真の説明"></label>
-      <button class="tb-btn" type="submit">写真を追加</button>
-    </form>
-    <div class="tb-list" id="tb-image-list"></div>`;
-  const list = $("#tb-image-list", root);
-  items.forEach(item => {
-    const row = el("div", { class: "tb-item" });
-    const img = el("img", { src: item.url, alt: item.caption || "" });
-    const main = el("div", { class: "tb-item-main" });
-    main.append(el("strong", { text: item.caption || "説明なし" }), el("small", { text: item.fileName || "" }));
-    const del = el("button", { class: "tb-btn danger", text: "削除" });
-    del.addEventListener("click", async () => {
-      if (!confirm("この写真を削除しますか？")) return;
-      try {
-        if (item.path) await deleteObject(ref(storage, item.path));
-        await deleteDoc(doc(db, type, item.id));
-        await refreshAll(); showTab(type);
-      } catch (e) { setStatus(`削除できませんでした: ${e.message}`, true); }
-    });
-    row.append(img, main, del); list.append(row);
-  });
-  $("#tb-image-form", root).addEventListener("submit", async e => {
-    e.preventDefault();
-    const file = $("#tb-image-file", root).files[0];
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size >= 10 * 1024 * 1024) {
-      setStatus("JPEG・PNG・WebPの10MB未満の画像を選択してください。", true); return;
-    }
-    const button = $("button[type=submit]", e.currentTarget);
-    button.disabled = true; button.textContent = "アップロード中…";
-    try {
-      const safeName = `${Date.now()}-${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-      const path = `site-images/${type}/${safeName}`;
-      const fileRef = ref(storage, path);
-      await uploadBytes(fileRef, file, { contentType: file.type });
-      const url = await getDownloadURL(fileRef);
-      if (type === "carousel" && !state.carouselManaged) {
-        await addDoc(collection(db, "carousel"), { managed: true, createdAt: serverTimestamp() });
-        state.carouselManaged = true;
-      }
-      await addDoc(collection(db, type), {
-        url, path, fileName: file.name,
-        caption: $("#tb-image-caption", root).value.trim(),
-        createdAt: serverTimestamp()
-      });
-      await refreshAll(); showTab(type);
-    } catch (error) {
-      setStatus(`アップロードできませんでした: ${error.message}`, true);
-      button.disabled = false; button.textContent = "写真を追加";
-    }
-  });
-}
 
 function renderPosts() {
   const targets = [$("#news .news"), $("#all-news .news")].filter(Boolean);
@@ -335,19 +255,11 @@ function renderCarousel() {
   const track = $(".carousel-track");
   const dots = $(".carousel-indicators");
   if (!track || !dots) return;
-  clearInterval(state.timer);
 
-  // Firestoreに画像が登録されていればそちらを使用。未登録ならHTML内の初期写真を維持。
-  if (state.carouselManaged) {
-    track.replaceChildren();
-    state.carousel.forEach(item => {
-      const slide = el("div", { class: "carousel-slide" });
-      slide.append(el("img", { src: item.url, alt: item.caption || "吹奏楽部の写真" }));
-      track.append(slide);
-    });
-  }
+  clearInterval(state.timer);
   carouselSlides = [...track.querySelectorAll(".carousel-slide")];
   dots.replaceChildren();
+
   const hasSlides = carouselSlides.length > 0;
   $(".carousel-prev")?.toggleAttribute("hidden", !hasSlides);
   $(".carousel-next")?.toggleAttribute("hidden", !hasSlides);
@@ -357,44 +269,43 @@ function renderCarousel() {
     if (!carouselSlides.length) return;
     state.slide = (index + carouselSlides.length) % carouselSlides.length;
     track.style.transform = `translateX(-${state.slide * 100}%)`;
-    $$(".carousel-indicators button").forEach((b, i) => b.setAttribute("aria-current", String(i === state.slide)));
+    $$(".carousel-indicators button").forEach((b, i) =>
+      b.setAttribute("aria-current", String(i === state.slide))
+    );
   }
 
   carouselSlides.forEach((_, i) => {
     const dot = el("button", { type: "button", "aria-label": `${i + 1}枚目を表示` });
-    dot.addEventListener("click", () => { showSlide(i); restartCarouselTimer(); });
+    dot.addEventListener("click", () => {
+      showSlide(i);
+      restartCarouselTimer();
+    });
     dots.append(dot);
   });
+
   if (!renderCarousel.controlsReady) {
-    $(".carousel-prev")?.addEventListener("click", () => { showSlide(state.slide - 1); restartCarouselTimer(); });
-    $(".carousel-next")?.addEventListener("click", () => { showSlide(state.slide + 1); restartCarouselTimer(); });
+    $(".carousel-prev")?.addEventListener("click", () => {
+      showSlide(state.slide - 1);
+      restartCarouselTimer();
+    });
+    $(".carousel-next")?.addEventListener("click", () => {
+      showSlide(state.slide + 1);
+      restartCarouselTimer();
+    });
     $(".carousel")?.addEventListener("mouseenter", () => clearInterval(state.timer));
     $(".carousel")?.addEventListener("mouseleave", restartCarouselTimer);
     renderCarousel.controlsReady = true;
   }
+
   showSlide(0);
   restartCarouselTimer();
 
   function restartCarouselTimer() {
     clearInterval(state.timer);
-    if (carouselSlides.length > 1) state.timer = setInterval(() => showSlide(state.slide + 1), 5000);
+    if (carouselSlides.length > 1) {
+      state.timer = setInterval(() => showSlide(state.slide + 1), 5000);
+    }
   }
-}
-function renderGallery() {
-  let host = $("#tb-public-gallery");
-  if (!host) {
-    const anchor = $("#gallery");
-    if (!anchor) return;
-    host = el("div", { id: "tb-public-gallery", class: "tb-gallery" });
-    anchor.insertAdjacentElement("afterend", host);
-  }
-  host.replaceChildren();
-  state.gallery.forEach(item => {
-    const figure = el("figure");
-    const img = el("img", { src: item.url, alt: item.caption || "活動写真", loading: "lazy" });
-    figure.append(img, el("figcaption", { text: item.caption || "" }));
-    host.append(figure);
-  });
 }
 
 // Firestore の記事を、既存のハッシュ遷移より先に捕捉して詳細モーダルで表示。
