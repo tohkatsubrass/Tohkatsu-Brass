@@ -14,7 +14,7 @@ const db = getFirestore(app);
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-const state = { user: null, posts: [], slide: 0, timer: null };
+const state = { user: null, posts: [] };
 
 const css = `
 #tb-admin-login-trigger{font:inherit;font-size:9px;letter-spacing:.06em;color:rgba(255,255,255,.55);background:none;border:0;border-bottom:1px solid rgba(255,255,255,.35);padding:3px 0;cursor:pointer}
@@ -152,10 +152,8 @@ async function refreshAll() {
   try {
     state.posts = await loadCollection("posts");
     renderPosts();
-    renderCarousel();
     setStatus("お知らせを読み込みました。");
   } catch (error) {
-    renderCarousel();
     setStatus(`読み込みに失敗しました: ${error.message}`, true);
   }
 }
@@ -282,63 +280,6 @@ function renderPosts() {
     }));
     main.append(page);
   });
-}
-let carouselSlides = [];
-function renderCarousel() {
-  const track = $(".carousel-track");
-  const dots = $(".carousel-indicators");
-  if (!track || !dots) return;
-
-  clearInterval(state.timer);
-  carouselSlides = [...track.querySelectorAll(".carousel-slide")];
-  dots.replaceChildren();
-
-  const hasSlides = carouselSlides.length > 0;
-  $(".carousel-prev")?.toggleAttribute("hidden", !hasSlides);
-  $(".carousel-next")?.toggleAttribute("hidden", !hasSlides);
-  dots.toggleAttribute("hidden", !hasSlides);
-
-  function showSlide(index) {
-    if (!carouselSlides.length) return;
-    state.slide = (index + carouselSlides.length) % carouselSlides.length;
-    track.style.transform = `translateX(-${state.slide * 100}%)`;
-    $$(".carousel-indicators button").forEach((b, i) =>
-      b.setAttribute("aria-current", String(i === state.slide))
-    );
-  }
-
-  carouselSlides.forEach((_, i) => {
-    const dot = el("button", { type: "button", "aria-label": `${i + 1}枚目を表示` });
-    dot.addEventListener("click", () => {
-      showSlide(i);
-      restartCarouselTimer();
-    });
-    dots.append(dot);
-  });
-
-  if (!renderCarousel.controlsReady) {
-    $(".carousel-prev")?.addEventListener("click", () => {
-      showSlide(state.slide - 1);
-      restartCarouselTimer();
-    });
-    $(".carousel-next")?.addEventListener("click", () => {
-      showSlide(state.slide + 1);
-      restartCarouselTimer();
-    });
-    $(".carousel")?.addEventListener("mouseenter", () => clearInterval(state.timer));
-    $(".carousel")?.addEventListener("mouseleave", restartCarouselTimer);
-    renderCarousel.controlsReady = true;
-  }
-
-  showSlide(0);
-  restartCarouselTimer();
-
-  function restartCarouselTimer() {
-    clearInterval(state.timer);
-    if (carouselSlides.length > 1) {
-      state.timer = setInterval(() => showSlide(state.slide + 1), 5000);
-    }
-  }
 }
 
 // Firestore のお知らせはモーダルではなく、記事ページへ遷移して表示する。
