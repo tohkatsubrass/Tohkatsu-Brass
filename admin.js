@@ -602,6 +602,32 @@ function renderPosts() {
       );
     }
 
+    // ホームの演奏会情報は、開催日が今日より前のものを表示しない。
+    // 今日開催の演奏会は当日中も表示し、一覧ページ側の表示には影響させない。
+    if (container === concertNews) {
+      const now = new Date();
+      const today = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0")
+      ].join("-");
+
+      visiblePosts = visiblePosts.filter(post => {
+        const eventDate = post.eventDate || "";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return true;
+
+        const parsedDate = new Date(`${eventDate}T00:00:00`);
+        if (Number.isNaN(parsedDate.getTime()) ||
+            parsedDate.getFullYear() !== Number(eventDate.slice(0, 4)) ||
+            parsedDate.getMonth() + 1 !== Number(eventDate.slice(5, 7)) ||
+            parsedDate.getDate() !== Number(eventDate.slice(8, 10))) {
+          return true;
+        }
+
+        return eventDate >= today;
+      });
+    }
+
     if (Number.isFinite(limit)) {
       visiblePosts = visiblePosts.slice(0, limit);
     }
