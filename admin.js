@@ -355,7 +355,7 @@ function renderPostManager(root) {
       </label>
 
       <label class="tb-field" id="tb-event-location-field">
-        開催場所（任意）
+        会場（任意）
         <input id="tb-event-location" type="text" maxlength="120" placeholder="例：千葉県文化会館">
       </label>
 
@@ -674,7 +674,7 @@ function renderPosts() {
           text: post.eventName || post.title || ""
         });
         heading.append(concertTitle);
-        const placeFact = makeConcertFact("place", "開催場所", post.eventLocation || "");
+        const placeFact = makeConcertFact("place", "会場", post.eventLocation || "");
         if (placeFact) heading.append(placeFact);
         content.append(meta, heading);
 
@@ -762,7 +762,7 @@ function renderPosts() {
       const dateFact = makeConcertFact(
         "date", "開催日", post.eventDate ? post.eventDate.replaceAll("-", ".") : ""
       );
-      const placeFact = makeConcertFact("place", "開催場所", post.eventLocation || "");
+      const placeFact = makeConcertFact("place", "会場", post.eventLocation || "");
       if (dateFact) facts.append(dateFact);
       if (placeFact) facts.append(placeFact);
       if (facts.childElementCount) page.append(facts);
