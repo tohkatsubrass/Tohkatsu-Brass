@@ -53,7 +53,7 @@ const css = `
 .tb-news-filter{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:0 0 22px;font-size:11px;color:#788287}
 .tb-news-filter select{min-width:190px;max-width:100%;padding:9px 32px 9px 12px;border:1px solid #d8ddd9;border-radius:0;background:#f6f5f0;color:#1b3039;font:inherit;font-size:12px;cursor:pointer}
 .tb-news-filter select:focus-visible{outline:2px solid #a27b52;outline-offset:3px}
-.tb-event-date-badge{display:inline-block;margin-left:9px;padding:2px 8px;border:1px solid #a27b52;background:#f3eadf;color:#765332;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;vertical-align:middle}
+.tb-event-date-badge{display:inline-block;margin-left:9px;padding:0;border:0;background:transparent;color:#765332;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;vertical-align:middle}
 .tb-item-main .tb-event-date-badge{margin:5px 0 0 8px}
 @media(max-width:600px){.tb-news-filter{justify-content:flex-start;flex-wrap:wrap}.tb-news-filter select{flex:1;min-width:0}}
 .tb-close{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:#1b3039}
