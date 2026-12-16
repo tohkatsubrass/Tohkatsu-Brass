@@ -1,3 +1,4 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
@@ -506,12 +507,23 @@ function renderPosts() {
   }
 
   // 記事一覧を生成
-  const renderList = (container, categoryFilter = null, isAllNews = false) => {
+  const renderList = (container, categoryFilter = null, isAllNews = false, limit = Infinity) => {
     if (!container) return;
 
     container.replaceChildren();
 
-    state.posts.forEach(post => {
+    // ホームでは表示件数を制限する。一覧ページは全件表示する。
+    let visiblePosts = state.posts;
+    if (categoryFilter) {
+      visiblePosts = visiblePosts.filter(post =>
+        getPostCategories(post).includes(categoryFilter)
+      );
+    }
+    if (Number.isFinite(limit)) {
+      visiblePosts = visiblePosts.slice(0, limit);
+    }
+
+    visiblePosts.forEach(post => {
       const categories = getPostCategories(post);
 
       const article = el("article", {
@@ -546,11 +558,11 @@ function renderPosts() {
     }
   };
 
-  // ホームのお知らせ
-  renderList(homeNews);
+  // ホームのお知らせは最新5件のみ
+  renderList(homeNews, null, false, 5);
 
-  // ホームの演奏会・活動情報は演奏会情報カテゴリーだけ
-  renderList(concertNews, "演奏会情報");
+  // ホームの演奏会情報は最新3件のみ
+  renderList(concertNews, "演奏会情報", false, 3);
 
   // お知らせ一覧
   renderList(allNews, null, true);
@@ -597,6 +609,26 @@ function renderPosts() {
     main.append(page);
   });
 }
+
+// ホームのお知らせのmoreを開くたび、カテゴリー選択を「すべて」に戻す。
+// 既に一覧ページを表示中に押した場合も、確実に絞り込みを解除する。
+document.addEventListener("click", event => {
+  const moreLink = event.target.closest('#news .news-more a[href="#all-news"]');
+  if (!moreLink) return;
+
+  const select = document.getElementById("tb-news-category");
+  const allNews = document.querySelector("#all-news .news");
+
+  if (select) {
+    select.value = "all";
+    applyNewsCategoryFilter(allNews, "all");
+  }
+
+  // 同じハッシュへの移動ではhashchangeが発生しないため、表示位置も整える。
+  if (location.hash === "#all-news") {
+    document.getElementById("all-news")?.scrollIntoView();
+  }
+});
 
 function applyNewsCategoryFilter(container, selectedCategory) {
   if (!container) return;
