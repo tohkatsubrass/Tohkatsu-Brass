@@ -57,11 +57,11 @@ const css = `
 .tb-item-main .tb-event-date-badge{margin:5px 0 0 8px}
 .tb-concert-facts{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:8px 0 2px;color:#1b3039}
 .tb-concert-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.tb-concert-fact{display:inline-flex;align-items:center;gap:9px;font-size:clamp(14px,2vw,18px);font-weight:600;letter-spacing:.02em;vertical-align:middle}
-.tb-concert-fact svg{display:block;width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important;max-width:14px!important;max-height:14px!important;flex:0 0 14px!important;overflow:visible;color:#1b3039;align-self:center}
+.tb-concert-fact{display:inline-flex;align-items:center;gap:9px;font-size:clamp(14px,2vw,18px);font-weight:600;letter-spacing:.02em;vertical-align:middle;line-height:1.2;overflow:visible}
+.tb-concert-fact svg{display:block;width:.65em!important;height:.65em!important;min-width:.65em!important;min-height:.65em!important;max-width:.65em!important;max-height:.65em!important;flex:0 0 .65em!important;overflow:visible!important;color:#1b3039;align-self:center;transform:none!important}
 .tb-concert-fact-label{color:#a27b52;font-size:.72em;font-weight:700;letter-spacing:.08em;margin-right:2px}
 .tb-concert-heading .tb-concert-fact{gap:5px;font-size:12px;font-weight:500;letter-spacing:0}
-.tb-concert-heading .tb-concert-fact svg{width:14px!important;height:14px!important;flex:0 0 14px!important}
+.tb-concert-heading .tb-concert-fact svg{width:.65em!important;height:.65em!important;min-width:.65em!important;min-height:.65em!important;max-width:.65em!important;max-height:.65em!important;flex:0 0 .65em!important}
 .tb-concert-heading .tb-concert-fact-label{font-size:10px}
 .concert-event-content{min-width:0;flex:1}
 .concert-event-content h3{margin:0}
@@ -97,14 +97,14 @@ function makeConcertFact(type, label, value) {
   if (!value) return null;
   const fact = el("span", { class: "tb-concert-fact" });
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icon.setAttribute("viewBox", "-3 -3 54 54");
+  icon.setAttribute("viewBox", "0 0 48 48");
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("fill", "none");
   icon.setAttribute("stroke", "currentColor");
   icon.setAttribute("stroke-width", "4");
   icon.setAttribute("stroke-linecap", "round");
   icon.setAttribute("stroke-linejoin", "round");
-  icon.setAttribute("style", "display:block;width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important;max-width:14px!important;max-height:14px!important;flex:0 0 14px!important;overflow:visible;align-self:center;");
+  icon.setAttribute("style", "display:block;width:.65em!important;height:.65em!important;min-width:.65em!important;min-height:.65em!important;max-width:.65em!important;max-height:.65em!important;flex:0 0 .65em!important;overflow:visible!important;align-self:center;transform:none!important;");
   if (type === "date") {
     const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     circle.setAttribute("cx", "24"); circle.setAttribute("cy", "24"); circle.setAttribute("r", "19");
@@ -113,9 +113,9 @@ function makeConcertFact(type, label, value) {
     icon.append(circle, hand1);
   } else {
     const pin = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    pin.setAttribute("d", "M24 43s16-15.2 16-26A16 16 0 1 0 8 17c0 10.8 16 26 16 26Z");
+    pin.setAttribute("d", "M24 46C18.5 39.5 7 27.5 7 18A17 17 0 1 1 41 18C41 27.5 29.5 39.5 24 46Z");
     const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    dot.setAttribute("cx", "24"); dot.setAttribute("cy", "17"); dot.setAttribute("r", "5");
+    dot.setAttribute("cx", "24"); dot.setAttribute("cy", "18"); dot.setAttribute("r", "5");
     icon.append(pin, dot);
   }
   const caption = el("span", { class: "tb-concert-fact-label", text: label });
