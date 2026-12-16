@@ -344,6 +344,11 @@ function renderPostManager(root) {
         </div>
       </fieldset>
 
+      <label class="tb-field" id="tb-event-name-field">
+        演奏会（任意）
+        <input id="tb-event-name" type="text" maxlength="120" placeholder="例：第○回定期演奏会">
+      </label>
+
       <label class="tb-field" id="tb-event-date-field">
         開催日（任意）
         <input id="tb-event-date" type="date">
@@ -462,6 +467,7 @@ function renderPostManager(root) {
       categories,
       title: $("#tb-post-title", root).value.trim(),
       body: $("#tb-post-body", root).value.trim(),
+      eventName: $("#tb-event-name", root).value.trim(),
       eventDate: $("#tb-event-date", root).value || "",
       eventLocation: $("#tb-event-location", root).value.trim(),
       updatedAt: serverTimestamp()
@@ -508,6 +514,7 @@ function fillPostForm(post) {
 
   $("#tb-post-title", root).value = post.title || "";
   $("#tb-post-body", root).value = post.body || "";
+  $("#tb-event-name", root).value = post.eventName || "";
   $("#tb-event-date", root).value = post.eventDate || "";
   $("#tb-event-location", root).value = post.eventLocation || "";
 
@@ -663,7 +670,10 @@ function renderPosts() {
       if (container === concertNews && categories.includes("演奏会情報")) {
         const content = el("div", { class: "concert-event-content" });
         const heading = el("div", { class: "tb-concert-heading" });
-        heading.append(title);
+        const concertTitle = el("h3", {
+          text: post.eventName || post.title || ""
+        });
+        heading.append(concertTitle);
         const placeFact = makeConcertFact("place", "開催場所", post.eventLocation || "");
         if (placeFact) heading.append(placeFact);
         content.append(meta, heading);
