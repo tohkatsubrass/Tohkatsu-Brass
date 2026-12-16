@@ -271,6 +271,7 @@ function getPostCategories(post) {
   )];
 }
 
+// 記事管理画面
 function renderPostManager(root) {
   root.innerHTML = `
     <form id="tb-post-form" hidden>
@@ -293,6 +294,11 @@ function renderPostManager(root) {
           `).join("")}
         </div>
       </fieldset>
+
+      <label class="tb-field" id="tb-event-date-field" hidden>
+        開催日
+        <input id="tb-event-date" type="date">
+      </label>
 
       <label class="tb-field">
         タイトル
@@ -364,30 +370,61 @@ function renderPostManager(root) {
     list.append(item);
   });
 
+  const eventDateField = $("#tb-event-date-field", root);
+  const categoryInputs = $$('input[name="tb-post-category"]', root);
+
+  // 演奏会情報が選択されている場合だけ開催日を表示
+  const syncEventDateField = () => {
+    const isConcert = categoryInputs.some(
+      input => input.checked && input.value === "演奏会情報"
+    );
+
+    eventDateField.hidden = !isConcert;
+
+    if (!isConcert) {
+      $("#tb-event-date", root).value = "";
+    }
+  };
+
+  categoryInputs.forEach(input => {
+    input.addEventListener("change", syncEventDateField);
+  });
+
+  // 新規記事
   $("#tb-new-post", root).addEventListener("click", () => {
     $("#tb-post-form", root).hidden = false;
     $("#tb-post-form", root).reset();
     $("#tb-post-id", root).value = "";
     $("#tb-post-form-title", root).textContent = "記事を追加";
     $("#tb-post-date", root).value = new Date().toISOString().slice(0, 10);
+
+    syncEventDateField();
   });
 
+  // キャンセル
   $("#tb-cancel-post", root).addEventListener("click", () => {
     $("#tb-post-form", root).hidden = true;
   });
 
+  // 保存
   $("#tb-post-form", root).addEventListener("submit", async e => {
     e.preventDefault();
 
+    const categories = $$(
+      'input[name="tb-post-category"]:checked',
+      root
+    ).map(input => input.value);
+
+    const isConcert = categories.includes("演奏会情報");
+
     const data = {
       date: $("#tb-post-date", root).value,
-      categories: $$(
-        'input[name="tb-post-category"]:checked',
-        root
-      ).map(input => input.value),
+      categories,
       title: $("#tb-post-title", root).value.trim(),
       body: $("#tb-post-body", root).value.trim(),
-      createdAt: serverTimestamp(),
+      eventDate: isConcert
+        ? $("#tb-event-date", root).value
+        : "",
       updatedAt: serverTimestamp()
     };
 
@@ -396,14 +433,18 @@ function renderPostManager(root) {
       return;
     }
 
+    if (isConcert && !data.eventDate) {
+      setStatus("演奏会情報には開催日を入力してください。", true);
+      return;
+    }
+
     try {
       const id = $("#tb-post-id", root).value;
 
       if (id) {
-        delete data.createdAt;
         await updateDoc(doc(db, "posts", id), data);
-
       } else {
+        data.createdAt = serverTimestamp();
         await addDoc(collection(db, "posts"), data);
       }
 
@@ -416,6 +457,7 @@ function renderPostManager(root) {
   });
 }
 
+// 記事編集
 function fillPostForm(post) {
   const root = $("#tb-admin-content");
 
@@ -432,13 +474,18 @@ function fillPostForm(post) {
 
   $("#tb-post-title", root).value = post.title || "";
   $("#tb-post-body", root).value = post.body || "";
+  $("#tb-event-date", root).value = post.eventDate || "";
 
-  $("#tb-post-form").scrollIntoView({
+  $("#tb-event-date-field", root).hidden =
+    !selectedCategories.includes("演奏会情報");
+
+  $("#tb-post-form", root).scrollIntoView({
     behavior: "smooth",
     block: "start"
   });
 }
 
+// 記事をホーム・一覧に表示
 function renderPosts() {
   const homeNews = $("#news .news");
   const concertNews = $("#concert-news");
@@ -447,7 +494,7 @@ function renderPosts() {
 
   $$('section[id^="tb-post-"]', main).forEach(page => page.remove());
 
-  // お知らせ一覧のカテゴリー絞り込みを作成
+  // お知らせ一覧のカテゴリー絞り込み
   if (allNews) {
     const allNewsPage = $("#all-news");
     let filter = $("#tb-news-filter");
@@ -486,7 +533,6 @@ function renderPosts() {
       );
     });
 
-    // URLのカテゴリー指定を取得
     const hashValue = location.hash.slice(1);
     const [hashPage, hashQuery = ""] = hashValue.split("?");
 
@@ -505,13 +551,17 @@ function renderPosts() {
     };
   }
 
-  // 記事一覧を生成
-  const renderList = (container, categoryFilter = null, isAllNews = false, limit = Infinity) => {
+  // 記事一覧を生成する関数
+  const renderList = (
+    container,
+    categoryFilter = null,
+    isAllNews = false,
+    limit = Infinity
+  ) => {
     if (!container) return;
 
     container.replaceChildren();
 
-    // ホームでは表示件数を制限する。一覧ページは全件表示する。
     let visiblePosts = state.posts;
 
     if (categoryFilter) {
@@ -535,15 +585,58 @@ function renderPosts() {
         "aria-label": `${post.title || "記事"}を読む`
       });
 
-      article.append(
-        el("time", {
-          text: `${post.date || ""}　${categories.join("・")}`
-        })
-      );
+      const meta = el("time", {
+        text: `${post.date || ""}　${categories.join("・")}`
+      });
 
-      article.append(
-        el("h3", { text: post.title || "" })
-      );
+      const title = el("h3", {
+        text: post.title || ""
+      });
+
+      // 開催日はホームの「演奏会情報」欄だけに表示
+      if (
+        container === concertNews &&
+        categories.includes("演奏会情報") &&
+        post.eventDate
+      ) {
+        const eventDate = new Date(`${post.eventDate}T00:00:00`);
+
+        if (!Number.isNaN(eventDate.getTime())) {
+          const dateBox = el("div", {
+            class: "concert-event-date"
+          });
+
+          dateBox.append(
+            el("span", {
+              class: "concert-event-year",
+              text: String(eventDate.getFullYear())
+            }),
+            el("span", {
+              class: "concert-event-month",
+              text: String(eventDate.getMonth() + 1).padStart(2, "0")
+            }),
+            el("span", {
+              class: "concert-event-day",
+              text: String(eventDate.getDate()).padStart(2, "0")
+            })
+          );
+
+          const content = el("div", {
+            class: "concert-event-content"
+          });
+
+          content.append(meta, title);
+
+          article.classList.add("concert-event-article");
+          article.append(dateBox, content);
+
+        } else {
+          article.append(meta, title);
+        }
+
+      } else {
+        article.append(meta, title);
+      }
 
       container.append(article);
     });
@@ -590,10 +683,15 @@ function renderPosts() {
     );
 
     page.append(
-      el("h1", { text: post.title || "" })
+      el("h1", {
+        text: post.title || ""
+      })
     );
 
-    const body = el("div", { class: "detail-body" });
+    const body = el("div", {
+      class: "detail-body"
+    });
+
     body.style.whiteSpace = "pre-wrap";
     body.textContent = post.body || "";
 
@@ -611,9 +709,12 @@ function renderPosts() {
   });
 }
 
-// ホームのお知らせのmoreを開くたび、カテゴリー選択を「すべて」に戻す。
+// ホームのお知らせのmoreを開くたび、カテゴリーを「すべて」に戻す
 document.addEventListener("click", event => {
-  const moreLink = event.target.closest('#news .news-more a[href="#all-news"]');
+  const moreLink = event.target.closest(
+    '#news .news-more a[href="#all-news"]'
+  );
+
   if (!moreLink) return;
 
   const select = document.getElementById("tb-news-category");
@@ -629,11 +730,12 @@ document.addEventListener("click", event => {
   }
 });
 
-// ホームの演奏会情報のmoreを開くたび、カテゴリーを「演奏会情報」に戻す。
+// ホームの演奏会情報のmoreを開くたび、カテゴリーを演奏会情報に戻す
 document.addEventListener("click", event => {
   const moreLink = event.target.closest(
     '#concert .news-more a[href^="#all-news"]'
   );
+
   if (!moreLink) return;
 
   const select = document.getElementById("tb-news-category");
@@ -649,6 +751,7 @@ document.addEventListener("click", event => {
   }
 });
 
+// カテゴリー絞り込み
 function applyNewsCategoryFilter(container, selectedCategory) {
   if (!container) return;
 
@@ -662,7 +765,7 @@ function applyNewsCategoryFilter(container, selectedCategory) {
   });
 }
 
-// URLハッシュで一覧ページへ移動した場合も、記事の表示状態を更新する。
+// URLハッシュで一覧ページへ移動した場合も表示状態を更新
 window.addEventListener("hashchange", () => {
   const [pageId, queryString = ""] = location.hash.slice(1).split("?");
 
@@ -670,6 +773,7 @@ window.addEventListener("hashchange", () => {
 
   const params = new URLSearchParams(queryString);
   const category = params.get("category") || "all";
+
   const select = document.getElementById("tb-news-category");
   const allNews = document.querySelector("#all-news .news");
 
@@ -680,8 +784,7 @@ window.addEventListener("hashchange", () => {
   applyNewsCategoryFilter(allNews, category);
 });
 
-// ページ表示後にもURLのカテゴリー指定を反映する。
-// ページ切り替え処理との実行順の違いによる表示漏れを防ぐ。
+// URLのカテゴリー指定を再同期する
 function syncNewsCategoryFromUrl() {
   const [pageId, queryString = ""] = location.hash.slice(1).split("?");
 
@@ -689,6 +792,7 @@ function syncNewsCategoryFromUrl() {
 
   const params = new URLSearchParams(queryString);
   const category = params.get("category") || "all";
+
   const select = document.getElementById("tb-news-category");
   const allNews = document.querySelector("#all-news .news");
 
@@ -699,7 +803,7 @@ function syncNewsCategoryFromUrl() {
   applyNewsCategoryFilter(allNews, category);
 }
 
-// 記事一覧の描画後・ページ遷移後にカテゴリーを再同期する。
+// 記事一覧の描画後・ページ遷移後にカテゴリーを再同期
 document.addEventListener("click", event => {
   const newsMore = event.target.closest(
     '#news .news-more a[href="#all-news"], #concert .news-more a[href^="#all-news"]'
@@ -711,6 +815,7 @@ document.addEventListener("click", event => {
   const category = isConcertMore ? "演奏会情報" : "all";
 
   const url = new URL(window.location.href);
+
   url.hash = category === "all"
     ? "all-news"
     : `all-news?category=${encodeURIComponent(category)}`;
@@ -718,12 +823,12 @@ document.addEventListener("click", event => {
   event.preventDefault();
   window.location.href = url.toString();
 
-  // すでに同じURLの場合にも絞り込みを再適用する。
   if (location.hash === url.hash) {
     const select = document.getElementById("tb-news-category");
     const allNews = document.querySelector("#all-news .news");
 
     if (select) select.value = category;
+
     applyNewsCategoryFilter(allNews, category);
     document.getElementById("all-news")?.scrollIntoView();
   }
@@ -732,6 +837,7 @@ document.addEventListener("click", event => {
 // 記事をクリックすると個別記事ページへ移動
 document.addEventListener("click", e => {
   const article = e.target.closest("[data-tb-post]");
+
   if (!article) return;
 
   const postId = article.dataset.tbPost;
@@ -741,6 +847,7 @@ document.addEventListener("click", e => {
   e.preventDefault();
 
   const [currentPage, currentQuery = ""] = location.hash.slice(1).split("?");
+
   const currentCategory = currentPage === "all-news"
     ? new URLSearchParams(currentQuery).get("category")
     : null;
@@ -760,6 +867,7 @@ document.addEventListener("keydown", e => {
 
   if (state.posts.some(post => post.id === postId)) {
     const [currentPage, currentQuery = ""] = location.hash.slice(1).split("?");
+
     const currentCategory = currentPage === "all-news"
       ? new URLSearchParams(currentQuery).get("category")
       : null;
