@@ -474,19 +474,18 @@ function renderPosts() {
 
     const select = $("#tb-news-category", filter);
     const previousCategory = select.value || "all";
-    const categories = POST_CATEGORIES;
 
     select.replaceChildren(
       el("option", { value: "all", text: "すべて" })
     );
 
-    categories.forEach(category => {
+    POST_CATEGORIES.forEach(category => {
       select.append(
         el("option", { value: category, text: category })
       );
     });
 
-    // moreから渡されたカテゴリー指定を取得
+    // URLに指定されたカテゴリーを優先
     const hashValue = location.hash.slice(1);
     const [hashPage, hashQuery = ""] = hashValue.split("?");
 
@@ -496,7 +495,7 @@ function renderPosts() {
 
     const initialCategory = requestedCategory || previousCategory;
 
-    select.value = categories.includes(initialCategory)
+    select.value = POST_CATEGORIES.includes(initialCategory)
       ? initialCategory
       : "all";
 
@@ -596,6 +595,9 @@ function renderPosts() {
 
     main.append(page);
   });
+
+  // 動的に追加した記事ページをページ表示処理に認識させる
+  window.dispatchEvent(new Event("hashchange"));
 }
 
 function applyNewsCategoryFilter(container, selectedCategory) {
@@ -611,32 +613,51 @@ function applyNewsCategoryFilter(container, selectedCategory) {
   });
 }
 
-// 記事をクリックすると個別記事ページへ移動
-document.addEventListener("click", e => {
-  const article = e.target.closest("[data-tb-post]");
-  if (!article) return;
-
+// 記事を開く際に、現在のカテゴリーをURLに引き継ぐ
+function openPostPage(article) {
   const postId = article.dataset.tbPost;
 
   if (!state.posts.some(post => post.id === postId)) return;
 
+  let category = "";
+
+  // ホームの演奏会・活動情報から開いた場合
+  if (article.closest("#concert-news")) {
+    category = "演奏会情報";
+
+  // お知らせ一覧から開いた場合
+  } else if (article.closest("#all-news")) {
+    const selectedCategory = $("#tb-news-category")?.value || "all";
+
+    if (selectedCategory !== "all") {
+      category = selectedCategory;
+    }
+  }
+
+  const categoryQuery = category
+    ? `?category=${encodeURIComponent(category)}`
+    : "";
+
+  location.hash = `tb-post-${postId}${categoryQuery}`;
+}
+
+// クリック操作
+document.addEventListener("click", e => {
+  const article = e.target.closest("[data-tb-post]");
+  if (!article) return;
+
   e.preventDefault();
-  location.hash = `tb-post-${postId}`;
+  openPostPage(article);
 });
 
-// キーボード操作にも対応
+// キーボード操作
 document.addEventListener("keydown", e => {
   const article = e.target.closest?.("[data-tb-post]");
 
   if (!article || (e.key !== "Enter" && e.key !== " ")) return;
 
   e.preventDefault();
-
-  const postId = article.dataset.tbPost;
-
-  if (state.posts.some(post => post.id === postId)) {
-    location.hash = `tb-post-${postId}`;
-  }
+  openPostPage(article);
 });
 
 refreshAll();
