@@ -33,6 +33,9 @@ const css = `
 .tb-field{display:grid;gap:5px;margin:12px 0;font-size:12px}
 .tb-field input,.tb-field textarea,.tb-field select{width:100%;padding:10px;border:1px solid #cbd1cd;background:#fff;color:#1b3039;font:inherit;font-size:14px}
 .tb-field textarea{min-height:150px;resize:vertical}
+#tb-post-categories .tb-category-options{display:grid;gap:10px}
+#tb-post-categories .tb-category-options label{display:flex;align-items:center;gap:9px;width:max-content;max-width:100%;cursor:pointer}
+#tb-post-categories .tb-category-options input[type="checkbox"]{width:16px;height:16px;margin:0;flex:0 0 16px;accent-color:#1b3039}
 .tb-list{display:grid;gap:9px}
 .tb-item{display:flex;gap:12px;align-items:center;border:1px solid #d8ddd9;padding:9px}
 .tb-item img{width:76px;height:60px;object-fit:cover;background:#ddd}
