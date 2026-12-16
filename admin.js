@@ -1,281 +1,66 @@
-```javascript
-}
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {
+  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
+  setPersistence, inMemoryPersistence
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+  getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
+  doc, query, orderBy, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { firebaseConfig, ADMIN_UID } from "./firebase-config.js";
 
-function showTab() {
-  $$(".tb-tabs [data-tab]").forEach(b => {
-    b.classList.remove("secondary");
-  });
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
 
-  const root = $("#tb-admin-content");
-  root.replaceChildren();
+// 再読み込み時に認証状態を引き継がない
+await setPersistence(auth, inMemoryPersistence);
+await signOut(auth);
 
-  renderPostManager(root);
-  setStatus("");
-}
+const db = getFirestore(app);
 
-const POST_CATEGORIES = [
-  "お知らせ",
-  "演奏会情報",
-  "活動報告",
-  "各種コンクール",
-  "東葛ブラスの日常"
-];
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const state = { user: null, posts: [] };
 
-function getPostCategories(post) {
-  const value = post?.categories ?? post?.category ?? [];
-  const values = Array.isArray(value) ? value : [value];
+const css = `
+#tb-admin-login-trigger{font:inherit;font-size:9px;letter-spacing:.06em;color:rgba(255,255,255,.55);background:none;border:0;border-bottom:1px solid rgba(255,255,255,.35);padding:3px 0;cursor:pointer}
+#tb-admin-login-trigger:hover{color:#e2c9a9;border-color:#e2c9a9}
+.tb-overlay{position:fixed;inset:0;z-index:5000;background:rgba(8,20,26,.72);display:none;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.tb-overlay.is-open{display:flex}
+.tb-dialog{background:#f6f5f0;color:#1b3039;width:min(760px,100%);max-height:92dvh;overflow:auto;padding:clamp(20px,4vw,36px);box-shadow:0 20px 70px #0004}
+.tb-dialog h2{font-size:22px;letter-spacing:.08em;margin:0 0 20px}
+.tb-dialog h3{font-size:15px;margin:20px 0 10px}
+.tb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tb-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #d8ddd9;padding-bottom:12px;margin-bottom:18px}
+.tb-btn{border:1px solid #1b3039;background:#1b3039;color:#fff;padding:9px 14px;font:inherit;font-size:12px;cursor:pointer}
+.tb-btn.secondary{background:transparent;color:#1b3039}
+.tb-btn.danger{background:#8d3939;border-color:#8d3939}
+.tb-btn:disabled{opacity:.5;cursor:not-allowed}
+.tb-field{display:grid;gap:5px;margin:12px 0;font-size:12px}
+.tb-field input,.tb-field textarea,.tb-field select{width:100%;padding:10px;border:1px solid #cbd1cd;background:#fff;color:#1b3039;font:inherit;font-size:14px}
+.tb-field textarea{min-height:150px;resize:vertical}
+#tb-post-categories .tb-category-options{display:grid;gap:10px}
+#tb-post-categories .tb-category-options label{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;width:max-content!important;max-width:100%;margin:0!important;cursor:pointer}
+#tb-post-categories .tb-category-options label span{display:inline!important;margin:0!important;padding:0!important;white-space:normal}
+#tb-post-categories .tb-category-options input[type="checkbox"]{display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;max-width:16px!important;padding:0!important;margin:0!important;flex:0 0 16px!important;vertical-align:middle;accent-color:#1b3039}
+.tb-list{display:grid;gap:9px}
+.tb-item{display:flex;gap:12px;align-items:center;border:1px solid #d8ddd9;padding:9px}
+.tb-item img{width:76px;height:60px;object-fit:cover;background:#ddd}
+.tb-item-main{min-width:0;flex:1}
+.tb-item-main strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.tb-item-main small{color:#788287;font-size:10px}
+.tb-status{font-size:12px;color:#788287;min-height:1.5em;margin:8px 0}
+.tb-news-filter{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:0 0 22px;font-size:11px;color:#788287}
+.tb-news-filter select{min-width:190px;max-width:100%;padding:9px 32px 9px 12px;border:1px solid #d8ddd9;border-radius:0;background:#f6f5f0;color:#1b3039;font:inherit;font-size:12px;cursor:pointer}
+.tb-news-filter select:focus-visible{outline:2px solid #a27b52;outline-offset:3px}
+.tb-event-date-badge{display:inline-block;margin-left:9px;padding:2px 8px;border:1px solid #a27b52;background:#f3eadf;color:#765332;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;vertical-align:middle}
+.tb-item-main .tb-event-date-badge{margin:5px 0 0 8px}
+@media(max-width:600px){.tb-news-filter{justify-content:flex-start;flex-wrap:wrap}.tb-news-filter select{flex:1;min-width:0}}
+.tb-close{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:#1b3039}
+@media(max-width:600px){.tb-item{align-items:flex-start}.tb-item img{width:64px;height:58px}.tb-item .tb-row{flex-direction:column;align-items:stretch}}
+`;
 
-  return [...new Set(
-    values
-      .map(category => String(category || "").trim())
-      .filter(Boolean)
-  )];
-}
-
-// 記事管理画面
-function renderPostManager(root) {
-  root.innerHTML = `
-    <form id="tb-post-form" hidden>
-      <h3 id="tb-post-form-title">記事を追加</h3>
-      <input type="hidden" id="tb-post-id">
-
-      <label class="tb-field">
-        投稿日
-        <input id="tb-post-date" type="date" required>
-      </label>
-
-      <fieldset class="tb-field" id="tb-post-categories">
-        <legend>カテゴリー（複数選択可・1つ以上）</legend>
-        <div class="tb-category-options">
-          ${POST_CATEGORIES.map(category => `
-            <label>
-              <input type="checkbox" name="tb-post-category" value="${category}">
-              <span>${category}</span>
-            </label>
-          `).join("")}
-        </div>
-      </fieldset>
-
-      <label class="tb-field" id="tb-event-date-field">
-        開催日（任意）
-        <input id="tb-event-date" type="date">
-      </label>
-
-      <label class="tb-field">
-        タイトル
-        <input id="tb-post-title" type="text" required>
-      </label>
-
-      <label class="tb-field">
-        本文
-        <textarea id="tb-post-body" required></textarea>
-      </label>
-
-      <div class="tb-row">
-        <button class="tb-btn" type="submit">保存する</button>
-        <button class="tb-btn secondary" type="button" id="tb-post-cancel">キャンセル</button>
-      </div>
-    </form>
-
-    <div class="tb-row" style="justify-content:space-between">
-      <h3>お知らせ一覧</h3>
-      <button class="tb-btn" type="button" id="tb-post-add">新規追加</button>
-    </div>
-
-    <div class="tb-list" id="tb-post-list"></div>
-  `;
-
-  const form = $("#tb-post-form", root);
-
-  $("#tb-post-add", root).addEventListener("click", () => {
-    form.reset();
-    $("#tb-post-id", root).value = "";
-    $("#tb-post-form-title", root).textContent = "記事を追加";
-    $("#tb-post-date", root).value = new Date().toISOString().slice(0, 10);
-    form.hidden = false;
-  });
-
-  $("#tb-post-cancel", root).addEventListener("click", () => {
-    form.hidden = true;
-  });
-
-  form.addEventListener("submit", async e => {
-    e.preventDefault();
-
-    const id = $("#tb-post-id", root).value;
-    const categories = $$('input[name="tb-post-category"]:checked', root)
-      .map(input => input.value);
-
-    const data = {
-      date: $("#tb-post-date", root).value,
-      categories,
-      category: categories[0] || "",
-      eventDate: $("#tb-event-date", root).value || "",
-      title: $("#tb-post-title", root).value.trim(),
-      body: $("#tb-post-body", root).value.trim(),
-      updatedAt: serverTimestamp()
-    };
-
-    if (!data.date || !data.title || !data.body) {
-      setStatus("投稿日・タイトル・本文を入力してください。", true);
-      return;
-    }
-
-    if (!categories.length) {
-      setStatus("カテゴリーを1つ以上選択してください。", true);
-      return;
-    }
-
-    try {
-      if (id) {
-        await updateDoc(doc(db, "posts", id), data);
-      } else {
-        data.createdAt = serverTimestamp();
-        await addDoc(collection(db, "posts"), data);
-      }
-
-      form.hidden = true;
-      await refreshAll();
-      setStatus("保存しました。");
-
-    } catch (error) {
-      setStatus(`保存に失敗しました: ${error.message}`, true);
-    }
-  });
-
-  renderPostList(root);
-}
-
-function renderPostList(root) {
-  const list = $("#tb-post-list", root);
-  list.replaceChildren();
-
-  state.posts.forEach(post => {
-    const item = el("div", { class: "tb-item" });
-
-    const main = el("div", { class: "tb-item-main" });
-    main.append(
-      el("strong", { text: post.title || "（タイトルなし）" }),
-      el("small", {
-        text: `${post.date || ""}　${getPostCategories(post).join("・")}`
-      })
-    );
-
-    const edit = el("button", {
-      class: "tb-btn secondary",
-      type: "button",
-      text: "編集"
-    });
-
-    edit.addEventListener("click", () => {
-      const form = $("#tb-post-form", root);
-      form.hidden = false;
-
-      $("#tb-post-form-title", root).textContent = "記事を編集";
-      $("#tb-post-id", root).value = post.id;
-      $("#tb-post-date", root).value = post.date || "";
-      $("#tb-event-date", root).value = post.eventDate || "";
-      $("#tb-post-title", root).value = post.title || "";
-      $("#tb-post-body", root).value = post.body || "";
-
-      const selectedCategories = getPostCategories(post);
-
-      $$('input[name="tb-post-category"]', root).forEach(input => {
-        input.checked = selectedCategories.includes(input.value);
-      });
-    });
-
-    const remove = el("button", {
-      class: "tb-btn danger",
-      type: "button",
-      text: "削除"
-    });
-
-    remove.addEventListener("click", async () => {
-      if (!confirm(`「${post.title}」を削除しますか？`)) return;
-
-      try {
-        await deleteDoc(doc(db, "posts", post.id));
-        await refreshAll();
-        setStatus("削除しました。");
-
-      } catch (error) {
-        setStatus(`削除に失敗しました: ${error.message}`, true);
-      }
-    });
-
-    const actions = el("div", { class: "tb-row" });
-    actions.append(edit, remove);
-    item.append(main, actions);
-    list.append(item);
-  });
-}
-
-function renderPosts() {
-  const homeNews = $("#news .news");
-  const concertNews = $("#concert-news");
-  const allNews = $("#all-news .news");
-  const main = $("main");
-
-  $$('section[id^="tb-post-"]', main).forEach(page => page.remove());
-
-  // お知らせ一覧のカテゴリー絞り込み
-  if (allNews) {
-    const allNewsPage = $("#all-news");
-    let filter = $("#tb-news-filter");
-
-    if (!filter) {
-      filter = el("div", {
-        class: "tb-news-filter",
-        id: "tb-news-filter"
-      });
-
-      const label = el("label", {
-        for: "tb-news-category",
-        text: "カテゴリーで絞り込む"
-      });
-
-      const select = el("select", {
-        id: "tb-news-category",
-        "aria-label": "カテゴリーで絞り込む"
-      });
-
-      filter.append(label, select);
-      allNewsPage.insertBefore(filter, allNews);
-    }
-
-    const select = $("#tb-news-category", filter);
-    const previousCategory = select.value || "all";
-    const categories = POST_CATEGORIES;
-
-    select.replaceChildren(
-      el("option", { value: "all", text: "すべて" })
-    );
-
-    categories.forEach(category => {
-      select.append(
-        el("option", { value: category, text: category })
-      );
-    });
-
-    const hashValue = location.hash.slice(1);
-    const [hashPage, hashQuery = ""] = hashValue.split("?");
-
-    const requestedCategory = hashPage === "all-news"
-      ? new URLSearchParams(hashQuery).get("category")
-      : null;
-
-    const initialCategory = requestedCategory || previousCategory;
-
-    select.value = categories.includes(initialCategory)
-      ? initialCategory
-      : "all";
-
-    select.onchange = () => {
-      applyNewsCategoryFilter(allNews, select.value);
-    };
-  }
-  const style = document.createElement("style");
+const style = document.createElement("style");
 style.textContent = css;
 document.head.append(style);
 
@@ -456,6 +241,7 @@ async function refreshAll() {
     setStatus(`読み込みに失敗しました: ${error.message}`, true);
   }
 }
+
 function showTab() {
   $$(".tb-tabs [data-tab]").forEach(b => {
     b.classList.remove("secondary");
@@ -547,11 +333,19 @@ function renderPostManager(root) {
     const main = el("div", { class: "tb-item-main" });
     const categories = getPostCategories(post);
 
+    const postMeta = el("small", {
+      text: `${post.date || ""}　${categories.join("・")}`
+    });
+    if (post.eventDate) {
+      postMeta.append(el("span", {
+        class: "tb-event-date-badge",
+        text: `開催日 ${post.eventDate.replaceAll("-", ".")}`
+      }));
+    }
+
     main.append(
       el("strong", { text: post.title || "（無題）" }),
-      el("small", {
-        text: `${post.date || ""}　${categories.join("・")}`
-      })
+      postMeta
     );
 
     const actions = el("div", { class: "tb-row" });
@@ -593,6 +387,7 @@ function renderPostManager(root) {
     $("#tb-post-id", root).value = "";
     $("#tb-post-form-title", root).textContent = "記事を追加";
     $("#tb-post-date", root).value = new Date().toISOString().slice(0, 10);
+
   });
 
   // キャンセル
@@ -666,6 +461,7 @@ function fillPostForm(post) {
     block: "start"
   });
 }
+
 // 記事をホーム・一覧に表示
 function renderPosts() {
   const homeNews = $("#news .news");
@@ -766,27 +562,15 @@ function renderPosts() {
         "aria-label": `${post.title || "記事"}を読む`
       });
 
-      const meta = el("div", {
-        class: "tb-news-meta"
+      const meta = el("time", {
+        text: `${post.date || ""}　${categories.join("・")}`
       });
 
-      meta.append(
-        el("time", {
-          text: `${post.date || ""}　${categories.join("・")}`
-        })
-      );
-
-      // 「お知らせ」と「お知らせ一覧」では、開催日を投稿日付の横に表示
-      if (
-        (container === homeNews || container === allNews) &&
-        post.eventDate
-      ) {
-        meta.append(
-          el("span", {
-            class: "tb-event-date-badge",
-            text: `開催日 ${post.eventDate.replaceAll("-", "/")}`
-          })
-        );
+      if (post.eventDate && (container === homeNews || container === allNews)) {
+        meta.append(el("span", {
+          class: "tb-event-date-badge",
+          text: `開催日 ${post.eventDate.replaceAll("-", ".")}`
+        }));
       }
 
       const title = el("h3", {
