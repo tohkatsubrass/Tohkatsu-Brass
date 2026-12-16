@@ -40,6 +40,10 @@ const css = `
 .tb-item-main strong{display:block;font-size:13px;overflow-wrap:anywhere}
 .tb-item-main small{color:#788287;font-size:10px}
 .tb-status{font-size:12px;color:#788287;min-height:1.5em;margin:8px 0}
+.tb-news-filter{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:0 0 22px;font-size:11px;color:#788287}
+.tb-news-filter select{min-width:190px;max-width:100%;padding:9px 32px 9px 12px;border:1px solid #d8ddd9;border-radius:0;background:#f6f5f0;color:#1b3039;font:inherit;font-size:12px;cursor:pointer}
+.tb-news-filter select:focus-visible{outline:2px solid #a27b52;outline-offset:3px}
+@media(max-width:600px){.tb-news-filter{justify-content:flex-start;flex-wrap:wrap}.tb-news-filter select{flex:1;min-width:0}}
 .tb-close{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:#1b3039}
 @media(max-width:600px){.tb-item{align-items:flex-start}.tb-item img{width:64px;height:58px}.tb-item .tb-row{flex-direction:column;align-items:stretch}}
 `;
@@ -237,25 +241,66 @@ function fillPostForm(post) {
 
 
 function renderPosts() {
-  const targets = [$("#news .news"), $("#all-news .news")].filter(Boolean);
+  const homeNews = $("#news .news");
+  const allNews = $("#all-news .news");
   const main = $("main");
 
   $$('section[id^="tb-post-"]', main).forEach(page => page.remove());
 
-  targets.forEach(container => {
+  // お知らせ一覧に、登録済み記事のカテゴリーから絞り込み項目を作成する。
+  if (allNews) {
+    const allNewsPage = $("#all-news");
+    let filter = $("#tb-news-filter");
+    if (!filter) {
+      filter = el("div", { class: "tb-news-filter", id: "tb-news-filter" });
+      const label = el("label", { for: "tb-news-category", text: "カテゴリーで絞り込む" });
+      const select = el("select", {
+        id: "tb-news-category",
+        "aria-label": "カテゴリーで絞り込む"
+      });
+      filter.append(label, select);
+      allNewsPage.insertBefore(filter, allNews);
+    }
+
+    const select = $("#tb-news-category", filter);
+    const previousCategory = select.value || "all";
+    const categories = [...new Set(
+      state.posts.map(post => (post.category || "").trim() || "未分類")
+    )].sort((a, b) => a.localeCompare(b, "ja"));
+
+    select.replaceChildren(el("option", { value: "all", text: "すべて" }));
+    categories.forEach(category => {
+      select.append(el("option", { value: category, text: category }));
+    });
+    select.value = categories.includes(previousCategory) ? previousCategory : "all";
+    select.onchange = () => applyNewsCategoryFilter(allNews, select.value);
+  }
+
+  const renderList = (container, isAllNews = false) => {
+    if (!container) return;
     container.replaceChildren();
+
     state.posts.forEach(post => {
+      const category = (post.category || "").trim() || "未分類";
       const article = el("article", {
         tabindex: "0",
         role: "link",
         "data-tb-post": post.id,
+        "data-category": category,
         "aria-label": `${post.title || "記事"}を読む`
       });
-      article.append(el("time", { text: `${post.date || ""}　${post.category || ""}` }));
+      article.append(el("time", { text: `${post.date || ""}　${category}` }));
       article.append(el("h3", { text: post.title || "" }));
       container.append(article);
     });
-  });
+
+    if (isAllNews) {
+      applyNewsCategoryFilter(container, $("#tb-news-category")?.value || "all");
+    }
+  };
+
+  renderList(homeNews);
+  renderList(allNews, true);
 
   // Firestore のお知らせを、演奏会情報と同じ通常の記事ページとして生成する。
   state.posts.forEach(post => {
@@ -279,6 +324,14 @@ function renderPosts() {
       text: "← お知らせ一覧に戻る"
     }));
     main.append(page);
+  });
+}
+
+function applyNewsCategoryFilter(container, selectedCategory) {
+  if (!container) return;
+  $$("article[data-tb-post]", container).forEach(article => {
+    article.hidden = selectedCategory !== "all"
+      && article.dataset.category !== selectedCategory;
   });
 }
 
