@@ -1,12 +1,8 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
-  getAuth,
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  setPersistence,
-  inMemoryPersistence
+  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
+  setPersistence, inMemoryPersistence
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
@@ -17,8 +13,9 @@ import { firebaseConfig, ADMIN_UID } from "./firebase-config.js";
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
-// ページを再読み込みするとログアウトする設定
+// 再読み込み時に認証状態を引き継がない
 await setPersistence(auth, inMemoryPersistence);
+await signOut(auth);
 
 const db = getFirestore(app);
 
@@ -127,9 +124,14 @@ if (footer) {
   loginButton.style.top = "50%";
   loginButton.style.transform = "translateY(-50%)";
   footer.append(loginButton);
+
   loginButton.addEventListener("click", () => {
-    if (state.user && state.user.uid === ADMIN_UID) panelOverlay.classList.add("is-open");
-    else loginOverlay.classList.add("is-open");
+    if (state.user && state.user.uid === ADMIN_UID) {
+      panelOverlay.classList.add("is-open");
+      showTab("posts");
+    } else {
+      loginOverlay.classList.add("is-open");
+    }
   });
 }
 
@@ -137,12 +139,15 @@ $("#tb-login-form").addEventListener("submit", async e => {
   e.preventDefault();
   const status = $("#tb-login-status");
   status.textContent = "ログインしています…";
+
   try {
     const credential = await signInWithEmailAndPassword(auth, $("#tb-email").value.trim(), $("#tb-password").value);
+
     if (credential.user.uid !== ADMIN_UID) {
       await signOut(auth);
       throw new Error("このアカウントには管理者権限がありません。");
     }
+
     loginOverlay.classList.remove("is-open");
     panelOverlay.classList.add("is-open");
     await refreshAll();
@@ -156,6 +161,7 @@ $("#tb-logout").addEventListener("click", async () => {
   await signOut(auth);
   panelOverlay.classList.remove("is-open");
 });
+
 onAuthStateChanged(auth, user => {
   state.user = user;
   if (user && user.uid !== ADMIN_UID) signOut(auth);
@@ -166,6 +172,7 @@ async function loadCollection(name) {
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+
 async function refreshAll() {
   try {
     state.posts = await loadCollection("posts");
@@ -220,23 +227,41 @@ function renderPostManager(root) {
       <label class="tb-field">本文<textarea id="tb-post-body" required></textarea></label>
       <div class="tb-row"><button class="tb-btn" type="submit">保存</button><button class="tb-btn secondary" id="tb-cancel-post" type="button">キャンセル</button></div>
     </form>`;
+
   const list = $("#tb-post-list", root);
+
   state.posts.forEach(post => {
     const item = el("div", { class: "tb-item" });
     const main = el("div", { class: "tb-item-main" });
     const categories = getPostCategories(post);
-    main.append(el("strong", { text: post.title || "（無題）" }), el("small", { text: `${post.date || ""}　${categories.join("・")}` }));
+
+    main.append(
+      el("strong", { text: post.title || "（無題）" }),
+      el("small", { text: `${post.date || ""}　${categories.join("・")}` })
+    );
+
     const actions = el("div", { class: "tb-row" });
     const edit = el("button", { class: "tb-btn secondary", text: "編集" });
     edit.addEventListener("click", () => fillPostForm(post));
+
     const del = el("button", { class: "tb-btn danger", text: "削除" });
     del.addEventListener("click", async () => {
       if (!confirm(`「${post.title}」を削除しますか？`)) return;
-      try { await deleteDoc(doc(db, "posts", post.id)); await refreshAll(); showTab("posts"); }
-      catch (e) { setStatus(e.message, true); }
+
+      try {
+        await deleteDoc(doc(db, "posts", post.id));
+        await refreshAll();
+        showTab("posts");
+      } catch (e) {
+        setStatus(e.message, true);
+      }
     });
-    actions.append(edit, del); item.append(main, actions); list.append(item);
+
+    actions.append(edit, del);
+    item.append(main, actions);
+    list.append(item);
   });
+
   $("#tb-new-post", root).addEventListener("click", () => {
     $("#tb-post-form", root).hidden = false;
     $("#tb-post-form", root).reset();
@@ -244,9 +269,14 @@ function renderPostManager(root) {
     $("#tb-post-form-title", root).textContent = "記事を追加";
     $("#tb-post-date", root).value = new Date().toISOString().slice(0, 10);
   });
-  $("#tb-cancel-post", root).addEventListener("click", () => $("#tb-post-form", root).hidden = true);
+
+  $("#tb-cancel-post", root).addEventListener("click", () => {
+    $("#tb-post-form", root).hidden = true;
+  });
+
   $("#tb-post-form", root).addEventListener("submit", async e => {
     e.preventDefault();
+
     const data = {
       date: $("#tb-post-date", root).value,
       categories: $$('input[name="tb-post-category"]:checked', root).map(input => input.value),
@@ -255,35 +285,47 @@ function renderPostManager(root) {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     };
+
     if (!data.categories.length) {
       setStatus("カテゴリーを1つ以上選択してください。", true);
       return;
     }
+
     try {
       const id = $("#tb-post-id", root).value;
+
       if (id) {
         delete data.createdAt;
         await updateDoc(doc(db, "posts", id), data);
-      } else await addDoc(collection(db, "posts"), data);
-      await refreshAll(); showTab("posts");
-    } catch (error) { setStatus(`保存できませんでした: ${error.message}`, true); }
+      } else {
+        await addDoc(collection(db, "posts"), data);
+      }
+
+      await refreshAll();
+      showTab("posts");
+    } catch (error) {
+      setStatus(`保存できませんでした: ${error.message}`, true);
+    }
   });
 }
+
 function fillPostForm(post) {
   const root = $("#tb-admin-content");
   $("#tb-post-form", root).hidden = false;
   $("#tb-post-form-title", root).textContent = "記事を編集";
   $("#tb-post-id", root).value = post.id;
   $("#tb-post-date", root).value = post.date || "";
+
   const selectedCategories = getPostCategories(post);
+
   $$('input[name="tb-post-category"]', root).forEach(input => {
     input.checked = selectedCategories.includes(input.value);
   });
+
   $("#tb-post-title", root).value = post.title || "";
   $("#tb-post-body", root).value = post.body || "";
   $("#tb-post-form", root).scrollIntoView({ behavior: "smooth", block: "start" });
 }
-
 
 function renderPosts() {
   const homeNews = $("#news .news");
@@ -296,6 +338,7 @@ function renderPosts() {
   if (allNews) {
     const allNewsPage = $("#all-news");
     let filter = $("#tb-news-filter");
+
     if (!filter) {
       filter = el("div", { class: "tb-news-filter", id: "tb-news-filter" });
       const label = el("label", { for: "tb-news-category", text: "カテゴリーで絞り込む" });
@@ -303,6 +346,7 @@ function renderPosts() {
         id: "tb-news-category",
         "aria-label": "カテゴリーで絞り込む"
       });
+
       filter.append(label, select);
       allNewsPage.insertBefore(filter, allNews);
     }
@@ -312,19 +356,23 @@ function renderPosts() {
     const categories = POST_CATEGORIES;
 
     select.replaceChildren(el("option", { value: "all", text: "すべて" }));
+
     categories.forEach(category => {
       select.append(el("option", { value: category, text: category }));
     });
+
     select.value = categories.includes(previousCategory) ? previousCategory : "all";
     select.onchange = () => applyNewsCategoryFilter(allNews, select.value);
   }
 
   const renderList = (container, isAllNews = false) => {
     if (!container) return;
+
     container.replaceChildren();
 
     state.posts.forEach(post => {
       const categories = getPostCategories(post);
+
       const article = el("article", {
         tabindex: "0",
         role: "link",
@@ -332,6 +380,7 @@ function renderPosts() {
         "data-categories": JSON.stringify(categories),
         "aria-label": `${post.title || "記事"}を読む`
       });
+
       article.append(el("time", { text: `${post.date || ""}　${categories.join("・")}` }));
       article.append(el("h3", { text: post.title || "" }));
       container.append(article);
@@ -345,13 +394,14 @@ function renderPosts() {
   renderList(homeNews);
   renderList(allNews, true);
 
-  // Firestore のお知らせを、演奏会情報と同じ通常の記事ページとして生成する。
+  // Firestore のお知らせを、通常の記事ページとして生成する。
   state.posts.forEach(post => {
     const page = el("section", {
       class: "detail-page page-view",
       id: `tb-post-${post.id}`,
       hidden: ""
     });
+
     page.append(el("div", { class: "eyebrow", text: "INFORMATION" }));
     page.append(el("time", { text: `${post.date || ""}　${getPostCategories(post).join("・")}` }));
     page.append(el("h1", { text: post.title || "" }));
@@ -366,14 +416,17 @@ function renderPosts() {
       href: "#all-news",
       text: "← お知らせ一覧に戻る"
     }));
+
     main.append(page);
   });
 }
 
 function applyNewsCategoryFilter(container, selectedCategory) {
   if (!container) return;
+
   $$("article[data-tb-post]", container).forEach(article => {
     const categories = JSON.parse(article.dataset.categories || "[]");
+
     article.hidden = selectedCategory !== "all"
       && !categories.includes(selectedCategory);
   });
@@ -396,7 +449,9 @@ document.addEventListener("keydown", e => {
   if (!article || (e.key !== "Enter" && e.key !== " ")) return;
 
   e.preventDefault();
+
   const postId = article.dataset.tbPost;
+
   if (state.posts.some(post => post.id === postId)) {
     location.hash = `tb-post-${postId}`;
   }
