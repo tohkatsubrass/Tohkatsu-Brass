@@ -1,4 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
   setPersistence, inMemoryPersistence
@@ -56,12 +56,13 @@ const css = `
 .tb-event-date-badge{display:inline-block;margin-left:9px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;outline:0!important;border-radius:0!important;color:#765332;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;vertical-align:middle}
 .tb-item-main .tb-event-date-badge{margin:5px 0 0 8px}
 .tb-concert-facts{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:8px 0 2px;color:#1b3039}
-.tb-concert-heading{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.concert-event-article{display:block!important}
+.tb-concert-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .tb-concert-fact{display:inline-flex;align-items:center;gap:9px;font-size:clamp(14px,2vw,18px);font-weight:600;letter-spacing:.02em}
 .tb-concert-fact svg{width:27px;height:27px;flex:0 0 27px;color:#1b3039}
 .tb-concert-fact-label{color:#a27b52;font-size:.72em;font-weight:700;letter-spacing:.08em;margin-right:2px}
-.concert-event-article .concert-event-date-box{display:none}
+.tb-concert-heading .tb-concert-fact{gap:5px;font-size:12px;font-weight:500;letter-spacing:0}
+.tb-concert-heading .tb-concert-fact svg{width:17px;height:17px;flex:0 0 17px}
+.tb-concert-heading .tb-concert-fact-label{font-size:10px}
 .concert-event-content{min-width:0;flex:1}
 .concert-event-content h3{margin:0}
 @media(max-width:600px){.tb-news-filter{justify-content:flex-start;flex-wrap:wrap}.tb-news-filter select{flex:1;min-width:0}}
@@ -625,23 +626,40 @@ function renderPosts() {
         text: post.title || ""
       });
 
-      // 演奏会情報では、開催日・開催場所を見出しの横にアイコン付きで表示
+      // ホームの演奏会情報：開催日は従来どおり左側に大きく表示し、開催場所は見出し横に小さく表示
       if (container === concertNews && categories.includes("演奏会情報")) {
         const content = el("div", { class: "concert-event-content" });
         const heading = el("div", { class: "tb-concert-heading" });
         heading.append(title);
-        const facts = el("div", { class: "tb-concert-facts" });
-        const dateValue = post.eventDate
-          ? post.eventDate.replaceAll("-", ".")
-          : "";
-        const dateFact = makeConcertFact("date", "開催日", dateValue);
         const placeFact = makeConcertFact("place", "開催場所", post.eventLocation || "");
-        if (dateFact) facts.append(dateFact);
-        if (placeFact) facts.append(placeFact);
-        if (facts.childElementCount) heading.append(facts);
+        if (placeFact) heading.append(placeFact);
         content.append(meta, heading);
+
+        let dateBox = null;
+        if (post.eventDate) {
+          const eventDate = new Date(`${post.eventDate}T00:00:00`);
+          if (!Number.isNaN(eventDate.getTime())) {
+            dateBox = el("div", { class: "concert-event-date" });
+            dateBox.append(
+              el("span", {
+                class: "concert-event-year",
+                text: String(eventDate.getFullYear())
+              }),
+              el("span", {
+                class: "concert-event-month",
+                text: String(eventDate.getMonth() + 1).padStart(2, "0")
+              }),
+              el("span", {
+                class: "concert-event-day",
+                text: String(eventDate.getDate()).padStart(2, "0")
+              })
+            );
+          }
+        }
+
         article.classList.add("concert-event-article");
-        article.append(content);
+        if (dateBox) article.append(dateBox, content);
+        else article.append(content);
       } else {
         article.append(meta, title);
       }
