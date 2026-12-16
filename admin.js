@@ -65,7 +65,7 @@ const css = `
 .tb-concert-heading .tb-concert-fact-label{font-size:10px}
 .concert-event-content{min-width:0;flex:1}
 .concert-event-content h3{margin:0}
-/* 開催場所などの付帯情報はホバー時も色を変えず、見出しだけを強調 */
+/* 会場などの付帯情報はホバー時も色を変えず、見出しだけを強調 */
 #concert-news .concert-event-article:hover{color:inherit!important}
 #concert-news .concert-event-article:hover .tb-concert-heading h3{color:var(--accent)!important}
 #concert-news .concert-event-article .tb-concert-heading .tb-concert-fact{color:#1b3039!important}
@@ -666,7 +666,7 @@ function renderPosts() {
         text: post.title || ""
       });
 
-      // ホームの演奏会情報：開催日は従来どおり左側に大きく表示し、開催場所は見出し横に小さく表示
+      // ホームの演奏会情報：開催日は従来どおり左側に大きく表示し、会場は見出し横に小さく表示
       if (container === concertNews && categories.includes("演奏会情報")) {
         const content = el("div", { class: "concert-event-content" });
         const heading = el("div", { class: "tb-concert-heading" });
