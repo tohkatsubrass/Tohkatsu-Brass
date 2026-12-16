@@ -53,7 +53,7 @@ const css = `
 .tb-news-filter{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:0 0 22px;font-size:11px;color:#788287}
 .tb-news-filter select{min-width:190px;max-width:100%;padding:9px 32px 9px 12px;border:1px solid #d8ddd9;border-radius:0;background:#f6f5f0;color:#1b3039;font:inherit;font-size:12px;cursor:pointer}
 .tb-news-filter select:focus-visible{outline:2px solid #a27b52;outline-offset:3px}
-.tb-event-date-badge{display:inline-block;margin-left:9px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;outline:0!important;border-radius:0!important;color:#765332;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;vertical-align:baseline;line-height:inherit}
+.tb-event-date-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;vertical-align:middle!important;margin-left:9px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;outline:0!important;border-radius:0!important;color:#765332;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;line-height:1!important;min-height:1em;position:relative;top:0}
 .tb-item-main .tb-event-date-badge{margin:5px 0 0 8px}
 .tb-concert-facts{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:8px 0 2px;color:#1b3039}
 .tb-concert-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -396,7 +396,7 @@ function renderPostManager(root) {
     if (post.eventDate) {
       postMeta.append(el("span", {
         class: "tb-event-date-badge",
-        style: "all:unset!important;display:inline!important;margin-left:9px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;border-radius:0!important;color:#765332!important;font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important;vertical-align:baseline!important;line-height:inherit!important;position:relative!important;top:0!important;",
+        style: "all:unset!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;vertical-align:middle!important;margin-left:9px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;border-radius:0!important;color:#765332!important;font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important;line-height:1!important;min-height:1em!important;position:relative!important;top:0!important;",
         text: `開催日 ${post.eventDate.replaceAll("-", ".")}`
       }));
     }
@@ -657,7 +657,7 @@ function renderPosts() {
       if (post.eventDate && (container === homeNews || container === allNews)) {
         meta.append(el("span", {
           class: "tb-event-date-badge",
-          style: "all:unset!important;display:inline!important;margin-left:9px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;border-radius:0!important;color:#765332!important;font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important;vertical-align:baseline!important;line-height:inherit!important;position:relative!important;top:0!important;",
+          style: "all:unset!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;vertical-align:middle!important;margin-left:9px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;border-radius:0!important;color:#765332!important;font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important;line-height:1!important;min-height:1em!important;position:relative!important;top:0!important;",
           text: `開催日 ${post.eventDate.replaceAll("-", ".")}`
         }));
       }
