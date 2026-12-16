@@ -1,6 +1,12 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
-  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  setPersistence,
+  inMemoryPersistence
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
@@ -10,6 +16,10 @@ import { firebaseConfig, ADMIN_UID } from "./firebase-config.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+
+// ページを再読み込みするとログアウトする設定
+await setPersistence(auth, inMemoryPersistence);
+
 const db = getFirestore(app);
 
 const $ = (s, root = document) => root.querySelector(s);
