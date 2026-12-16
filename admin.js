@@ -1,4 +1,3 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
@@ -626,6 +625,27 @@ document.addEventListener("click", event => {
 
   // 同じハッシュへの移動ではhashchangeが発生しないため、表示位置も整える。
   if (location.hash === "#all-news") {
+    document.getElementById("all-news")?.scrollIntoView();
+  }
+});
+
+// ホームの演奏会情報のmoreを開くたび、カテゴリーを「演奏会情報」に戻す。
+document.addEventListener("click", event => {
+  const moreLink = event.target.closest(
+    '#concert .news-more a[href^="#all-news"]'
+  );
+  if (!moreLink) return;
+
+  const select = document.getElementById("tb-news-category");
+  const allNews = document.querySelector("#all-news .news");
+
+  if (select) {
+    select.value = "演奏会情報";
+    applyNewsCategoryFilter(allNews, "演奏会情報");
+  }
+
+  // 同じハッシュへの移動ではhashchangeが発生しない場合がある。
+  if (location.hash.startsWith("#all-news")) {
     document.getElementById("all-news")?.scrollIntoView();
   }
 });
