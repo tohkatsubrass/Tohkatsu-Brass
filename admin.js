@@ -273,13 +273,6 @@ function getPostCategories(post) {
 
 function renderPostManager(root) {
   root.innerHTML = `
-    <div class="tb-row" style="justify-content:space-between">
-      <h3>お知らせ一覧</h3>
-      <button class="tb-btn" id="tb-new-post">＋ 新しい記事</button>
-    </div>
-
-    <div class="tb-list" id="tb-post-list"></div>
-
     <form id="tb-post-form" hidden>
       <h3 id="tb-post-form-title">記事を追加</h3>
       <input type="hidden" id="tb-post-id">
@@ -316,6 +309,13 @@ function renderPostManager(root) {
         <button class="tb-btn secondary" id="tb-cancel-post" type="button">キャンセル</button>
       </div>
     </form>
+
+    <div class="tb-row" style="justify-content:space-between">
+      <h3>お知らせ一覧</h3>
+      <button class="tb-btn" id="tb-new-post">＋ 新しい記事</button>
+    </div>
+
+    <div class="tb-list" id="tb-post-list"></div>
   `;
 
   const list = $("#tb-post-list", root);
@@ -433,7 +433,7 @@ function fillPostForm(post) {
   $("#tb-post-title", root).value = post.title || "";
   $("#tb-post-body", root).value = post.body || "";
 
-  $("#tb-post-form", root).scrollIntoView({
+  $("#tb-post-form").scrollIntoView({
     behavior: "smooth",
     block: "start"
   });
