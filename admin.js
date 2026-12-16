@@ -621,7 +621,13 @@ document.addEventListener("click", e => {
   if (!state.posts.some(post => post.id === postId)) return;
 
   e.preventDefault();
-  location.hash = `tb-post-${postId}`;
+
+  // 絞り込み中の記事一覧から開いた場合は、カテゴリー情報を記事ページにも引き継ぐ。
+  const [currentPage, currentQuery = ""] = location.hash.slice(1).split("?");
+  const currentCategory = currentPage === "all-news"
+    ? new URLSearchParams(currentQuery).get("category")
+    : null;
+  location.hash = `tb-post-${postId}${currentCategory ? `?category=${encodeURIComponent(currentCategory)}` : ""}`;
 });
 
 // キーボード操作にも対応
@@ -635,7 +641,11 @@ document.addEventListener("keydown", e => {
   const postId = article.dataset.tbPost;
 
   if (state.posts.some(post => post.id === postId)) {
-    location.hash = `tb-post-${postId}`;
+    const [currentPage, currentQuery = ""] = location.hash.slice(1).split("?");
+    const currentCategory = currentPage === "all-news"
+      ? new URLSearchParams(currentQuery).get("category")
+      : null;
+    location.hash = `tb-post-${postId}${currentCategory ? `?category=${encodeURIComponent(currentCategory)}` : ""}`;
   }
 });
 
