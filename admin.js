@@ -34,8 +34,9 @@ const css = `
 .tb-field input,.tb-field textarea,.tb-field select{width:100%;padding:10px;border:1px solid #cbd1cd;background:#fff;color:#1b3039;font:inherit;font-size:14px}
 .tb-field textarea{min-height:150px;resize:vertical}
 #tb-post-categories .tb-category-options{display:grid;gap:10px}
-#tb-post-categories .tb-category-options label{display:flex;align-items:center;gap:9px;width:max-content;max-width:100%;cursor:pointer}
-#tb-post-categories .tb-category-options input[type="checkbox"]{width:16px;height:16px;margin:0;flex:0 0 16px;accent-color:#1b3039}
+#tb-post-categories .tb-category-options label{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;width:max-content!important;max-width:100%;margin:0!important;cursor:pointer}
+#tb-post-categories .tb-category-options label span{display:inline!important;margin:0!important;padding:0!important;white-space:normal}
+#tb-post-categories .tb-category-options input[type="checkbox"]{display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;max-width:16px!important;padding:0!important;margin:0!important;flex:0 0 16px!important;vertical-align:middle;accent-color:#1b3039}
 .tb-list{display:grid;gap:9px}
 .tb-item{display:flex;gap:12px;align-items:center;border:1px solid #d8ddd9;padding:9px}
 .tb-item img{width:76px;height:60px;object-fit:cover;background:#ddd}
@@ -201,7 +202,7 @@ function renderPostManager(root) {
         <legend>カテゴリー（複数選択可・1つ以上）</legend>
         <div class="tb-category-options">
           ${POST_CATEGORIES.map(category => `
-            <label><input type="checkbox" name="tb-post-category" value="${category}"> ${category}</label>
+            <label><input type="checkbox" name="tb-post-category" value="${category}"><span>${category}</span></label>
           `).join("")}
         </div>
       </fieldset>
