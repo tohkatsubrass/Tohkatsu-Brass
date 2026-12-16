@@ -65,6 +65,12 @@ const css = `
 .tb-concert-heading .tb-concert-fact-label{font-size:10px}
 .concert-event-content{min-width:0;flex:1}
 .concert-event-content h3{margin:0}
+/* 開催場所などの付帯情報はホバー時も色を変えず、見出しだけを強調 */
+#concert-news .concert-event-article:hover{color:inherit!important}
+#concert-news .concert-event-article:hover .tb-concert-heading h3{color:var(--accent)!important}
+#concert-news .concert-event-article .tb-concert-heading .tb-concert-fact{color:#1b3039!important}
+#concert-news .concert-event-article .tb-concert-heading .tb-concert-fact-label{color:#a27b52!important}
+#concert-news .concert-event-article .tb-concert-heading .tb-concert-fact svg{color:#1b3039!important}
 @media(max-width:600px){.tb-news-filter{justify-content:flex-start;flex-wrap:wrap}.tb-news-filter select{flex:1;min-width:0}}
 .tb-close{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:#1b3039}
 @media(max-width:600px){.tb-item{align-items:flex-start}.tb-item img{width:64px;height:58px}.tb-item .tb-row{flex-direction:column;align-items:stretch}}
