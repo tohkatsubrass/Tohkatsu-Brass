@@ -486,7 +486,7 @@ function renderPosts() {
       );
     });
 
-    // moreから渡されたカテゴリー指定を取得
+    // URLのカテゴリー指定を取得
     const hashValue = location.hash.slice(1);
     const [hashPage, hashQuery = ""] = hashValue.split("?");
 
@@ -513,11 +513,13 @@ function renderPosts() {
 
     // ホームでは表示件数を制限する。一覧ページは全件表示する。
     let visiblePosts = state.posts;
+
     if (categoryFilter) {
       visiblePosts = visiblePosts.filter(post =>
         getPostCategories(post).includes(categoryFilter)
       );
     }
+
     if (Number.isFinite(limit)) {
       visiblePosts = visiblePosts.slice(0, limit);
     }
@@ -610,7 +612,6 @@ function renderPosts() {
 }
 
 // ホームのお知らせのmoreを開くたび、カテゴリー選択を「すべて」に戻す。
-// 既に一覧ページを表示中に押した場合も、確実に絞り込みを解除する。
 document.addEventListener("click", event => {
   const moreLink = event.target.closest('#news .news-more a[href="#all-news"]');
   if (!moreLink) return;
@@ -623,7 +624,6 @@ document.addEventListener("click", event => {
     applyNewsCategoryFilter(allNews, "all");
   }
 
-  // 同じハッシュへの移動ではhashchangeが発生しないため、表示位置も整える。
   if (location.hash === "#all-news") {
     document.getElementById("all-news")?.scrollIntoView();
   }
@@ -644,7 +644,6 @@ document.addEventListener("click", event => {
     applyNewsCategoryFilter(allNews, "演奏会情報");
   }
 
-  // 同じハッシュへの移動ではhashchangeが発生しない場合がある。
   if (location.hash.startsWith("#all-news")) {
     document.getElementById("all-news")?.scrollIntoView();
   }
@@ -663,6 +662,73 @@ function applyNewsCategoryFilter(container, selectedCategory) {
   });
 }
 
+// URLハッシュで一覧ページへ移動した場合も、記事の表示状態を更新する。
+window.addEventListener("hashchange", () => {
+  const [pageId, queryString = ""] = location.hash.slice(1).split("?");
+
+  if (pageId !== "all-news") return;
+
+  const params = new URLSearchParams(queryString);
+  const category = params.get("category") || "all";
+  const select = document.getElementById("tb-news-category");
+  const allNews = document.querySelector("#all-news .news");
+
+  if (select) {
+    select.value = category;
+  }
+
+  applyNewsCategoryFilter(allNews, category);
+});
+
+// ページ表示後にもURLのカテゴリー指定を反映する。
+// ページ切り替え処理との実行順の違いによる表示漏れを防ぐ。
+function syncNewsCategoryFromUrl() {
+  const [pageId, queryString = ""] = location.hash.slice(1).split("?");
+
+  if (pageId !== "all-news") return;
+
+  const params = new URLSearchParams(queryString);
+  const category = params.get("category") || "all";
+  const select = document.getElementById("tb-news-category");
+  const allNews = document.querySelector("#all-news .news");
+
+  if (select) {
+    select.value = category;
+  }
+
+  applyNewsCategoryFilter(allNews, category);
+}
+
+// 記事一覧の描画後・ページ遷移後にカテゴリーを再同期する。
+document.addEventListener("click", event => {
+  const newsMore = event.target.closest(
+    '#news .news-more a[href="#all-news"], #concert .news-more a[href^="#all-news"]'
+  );
+
+  if (!newsMore) return;
+
+  const isConcertMore = newsMore.closest("#concert") !== null;
+  const category = isConcertMore ? "演奏会情報" : "all";
+
+  const url = new URL(window.location.href);
+  url.hash = category === "all"
+    ? "all-news"
+    : `all-news?category=${encodeURIComponent(category)}`;
+
+  event.preventDefault();
+  window.location.href = url.toString();
+
+  // すでに同じURLの場合にも絞り込みを再適用する。
+  if (location.hash === url.hash) {
+    const select = document.getElementById("tb-news-category");
+    const allNews = document.querySelector("#all-news .news");
+
+    if (select) select.value = category;
+    applyNewsCategoryFilter(allNews, category);
+    document.getElementById("all-news")?.scrollIntoView();
+  }
+});
+
 // 記事をクリックすると個別記事ページへ移動
 document.addEventListener("click", e => {
   const article = e.target.closest("[data-tb-post]");
@@ -674,11 +740,11 @@ document.addEventListener("click", e => {
 
   e.preventDefault();
 
-  // 絞り込み中の記事一覧から開いた場合は、カテゴリー情報を記事ページにも引き継ぐ。
   const [currentPage, currentQuery = ""] = location.hash.slice(1).split("?");
   const currentCategory = currentPage === "all-news"
     ? new URLSearchParams(currentQuery).get("category")
     : null;
+
   location.hash = `tb-post-${postId}${currentCategory ? `?category=${encodeURIComponent(currentCategory)}` : ""}`;
 });
 
@@ -697,6 +763,7 @@ document.addEventListener("keydown", e => {
     const currentCategory = currentPage === "all-news"
       ? new URLSearchParams(currentQuery).get("category")
       : null;
+
     location.hash = `tb-post-${postId}${currentCategory ? `?category=${encodeURIComponent(currentCategory)}` : ""}`;
   }
 });
