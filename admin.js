@@ -339,6 +339,7 @@ function renderPostManager(root) {
     if (post.eventDate) {
       postMeta.append(el("span", {
         class: "tb-event-date-badge",
+        style: "all:unset!important;display:inline!important;margin-left:9px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;border-radius:0!important;color:#765332!important;font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important;vertical-align:middle!important;",
         text: `開催日 ${post.eventDate.replaceAll("-", ".")}`
       }));
     }
@@ -569,6 +570,7 @@ function renderPosts() {
       if (post.eventDate && (container === homeNews || container === allNews)) {
         meta.append(el("span", {
           class: "tb-event-date-badge",
+          style: "all:unset!important;display:inline!important;margin-left:9px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;border-radius:0!important;color:#765332!important;font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important;vertical-align:middle!important;",
           text: `開催日 ${post.eventDate.replaceAll("-", ".")}`
         }));
       }
